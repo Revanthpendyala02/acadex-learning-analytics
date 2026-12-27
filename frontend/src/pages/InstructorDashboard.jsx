@@ -5,6 +5,10 @@ import api from '../api/client';
 import {
   BarChart,
   Bar,
+  PieChart,
+  Pie,
+  Cell,
+  Legend,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -34,7 +38,13 @@ export default function InstructorDashboard() {
   const [courses, setCourses] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [assessments, setAssessments] = useState([]);
-  const [analytics, setAnalytics] = useState({ summary: {}, topic_performance: [], student_results: [] });
+  const [analytics, setAnalytics] = useState({
+    summary: {},
+    topic_performance: [],
+    score_distribution: [],
+    enrolled_students: [],
+    student_results: [],
+  });
   const [selectedCourseFilter, setSelectedCourseFilter] = useState('');
   const [message, setMessage] = useState({ text: '', type: 'info' });
   const [feedbackPreview, setFeedbackPreview] = useState(null);
@@ -754,45 +764,152 @@ export default function InstructorDashboard() {
         </div>
       )}
 
-      {/* TAB 3: ANALYTICS */}
+      {/* TAB 3: ANALYTICS & ENROLLED STUDENTS */}
       {tab === 'analytics' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {[
-              { label: 'Assigned Courses', val: analytics.summary.total_courses ?? 0 },
-              { label: 'Completed Attempts', val: analytics.summary.total_attempts ?? 0 },
-              { label: 'Average Score', val: `${analytics.summary.avg_score ?? 0}%` },
-              { label: 'Pass Rate', val: `${analytics.summary.pass_rate ?? 0}%` },
+              { label: 'Courses', val: analytics.summary.total_courses ?? 0, accent: 'from-indigo-500 to-violet-500' },
+              { label: 'Enrolled Students', val: analytics.summary.total_enrolled_students ?? 0, accent: 'from-cyan-500 to-blue-500' },
+              { label: 'Attempts', val: analytics.summary.total_attempts ?? 0, accent: 'from-amber-500 to-orange-500' },
+              { label: 'Avg Score', val: `${analytics.summary.avg_score ?? 0}%`, accent: 'from-fuchsia-500 to-pink-500' },
+              { label: 'Pass Rate', val: `${analytics.summary.pass_rate ?? 0}%`, accent: 'from-emerald-500 to-teal-500' },
             ].map((k) => (
-              <div key={k.label} className="dark-panel rounded-2xl p-5">
+              <div key={k.label} className="dark-panel rounded-2xl p-5 relative overflow-hidden">
+                <div className={`h-1 w-12 rounded-full bg-gradient-to-r ${k.accent} mb-3`} />
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">{k.label}</p>
                 <p className="text-2xl sm:text-3xl font-extrabold text-white mt-1">{k.val}</p>
               </div>
             ))}
           </div>
 
-          <div className="dark-panel rounded-2xl p-5 sm:p-6">
-            <h2 className="font-bold text-white mb-4">Topic-Wise Class Accuracy (%)</h2>
-            {analytics.topic_performance.length === 0 ? (
-              <p className="text-sm text-slate-400">No attempt data available yet.</p>
+          <div className="grid lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 dark-panel rounded-2xl p-5 sm:p-6">
+              <h2 className="font-bold text-white mb-4">Topic-Wise Class Accuracy (%)</h2>
+              {analytics.topic_performance.length === 0 ? (
+                <p className="text-sm text-slate-400">No attempt data available yet.</p>
+              ) : (
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={analytics.topic_performance}>
+                      <defs>
+                        <linearGradient id="topicGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#6366f1" stopOpacity={1} />
+                          <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.8} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                      <XAxis dataKey="topic_name" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#94a3b8' }} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#0F172A',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: '12px',
+                          color: '#fff',
+                        }}
+                      />
+                      <Bar dataKey="accuracy_percentage" name="Accuracy %" fill="url(#topicGrad)" radius={[8, 8, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            <div className="dark-panel rounded-2xl p-5 sm:p-6">
+              <h2 className="font-bold text-white mb-4">Score Distribution</h2>
+              {analytics.score_distribution?.every((d) => d.count === 0) ? (
+                <p className="text-sm text-slate-400">No graded attempts yet.</p>
+              ) : (
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={analytics.score_distribution}
+                        dataKey="count"
+                        nameKey="band"
+                        innerRadius={48}
+                        outerRadius={78}
+                        paddingAngle={4}
+                      >
+                        {['#ef4444', '#f59e0b', '#38bdf8', '#10b981'].map((col, idx) => (
+                          <Cell key={idx} fill={col} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#0F172A',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: '12px',
+                          color: '#fff',
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Enrolled Students & Individual Analytics */}
+          <div className="dark-panel rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-bold text-white">Enrolled Students &amp; Progress</h2>
+                <p className="text-xs text-slate-400">Students enrolled in your assigned courses with live performance telemetry</p>
+              </div>
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/25">
+                {analytics.enrolled_students?.length ?? 0} Students
+              </span>
+            </div>
+
+            {!analytics.enrolled_students || analytics.enrolled_students.length === 0 ? (
+              <p className="text-sm text-slate-400">No students enrolled in your courses yet.</p>
             ) : (
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={analytics.topic_performance}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="topic_name" tick={{ fontSize: 12, fill: '#94a3b8' }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#94a3b8' }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0F172A',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        borderRadius: '12px',
-                        color: '#fff',
-                      }}
-                    />
-                    <Bar dataKey="accuracy_percentage" name="Accuracy %" fill="#818cf8" radius={[8, 8, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {analytics.enrolled_students.map((stu) => (
+                  <div key={stu.student_id} className="p-4 rounded-2xl border border-white/10 bg-white/[0.03] space-y-3">
+                    <div className="flex items-center gap-3">
+                      {stu.avatar_url ? (
+                        <img src={stu.avatar_url} alt={stu.name} className="h-10 w-10 rounded-xl object-cover" />
+                      ) : (
+                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 text-white font-bold text-sm flex items-center justify-center">
+                          {(stu.name || 'S')[0]}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-bold text-white text-sm truncate">{stu.name}</p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {stu.roll_number || stu.user_code || stu.email}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {stu.courses.map((cname) => (
+                        <span key={cname} className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300">
+                          {cname}
+                        </span>
+                      ))}
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-slate-400">Avg Mastery ({stu.attempts_count} tests)</span>
+                        <span className="font-bold text-white">{stu.avg_percentage}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            stu.avg_percentage >= 50
+                              ? 'bg-gradient-to-r from-emerald-400 to-cyan-400'
+                              : 'bg-gradient-to-r from-red-500 to-amber-500'
+                          }`}
+                          style={{ width: `${Math.min(100, stu.avg_percentage)}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>

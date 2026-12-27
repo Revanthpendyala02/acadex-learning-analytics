@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import (
     User,
     Course,
+    Enrollment,
     Topic,
     LearningMaterial,
     Question,
@@ -769,14 +770,63 @@ def get_instructor_analytics(
         for a in attempts
     ]
 
+    # Enrolled students roster + per-student analytics in instructor's courses
+    enrollments = (
+        db.query(Enrollment)
+        .filter(Enrollment.course_id.in_(course_ids))
+        .order_by(Enrollment.enrolled_at.desc())
+        .all()
+    )
+    student_map = {}
+    for en in enrollments:
+        stu = en.student
+        if not stu:
+            continue
+        if stu.id not in student_map:
+            stu_attempts = [a for a in attempts if a.student_id == stu.id]
+            stu_avg = round(sum(a.percentage for a in stu_attempts) / len(stu_attempts), 1) if stu_attempts else 0.0
+            stu_passed = sum(1 for a in stu_attempts if a.passed)
+            student_map[stu.id] = {
+                "student_id": stu.id,
+                "name": stu.name,
+                "email": stu.email,
+                "roll_number": stu.roll_number,
+                "user_code": stu.user_code,
+                "branch": stu.branch,
+                "section": stu.section,
+                "avatar_url": stu.avatar_url,
+                "courses": [],
+                "attempts_count": len(stu_attempts),
+                "avg_percentage": stu_avg,
+                "passed_count": stu_passed,
+            }
+        if en.course:
+            student_map[stu.id]["courses"].append(f"{en.course.code} — {en.course.title}")
+
+    # Score distribution buckets for vibrant pie/bar visualization
+    dist = {"0-49%": 0, "50-69%": 0, "70-89%": 0, "90-100%": 0}
+    for a in attempts:
+        if a.percentage < 50:
+            dist["0-49%"] += 1
+        elif a.percentage < 70:
+            dist["50-69%"] += 1
+        elif a.percentage < 90:
+            dist["70-89%"] += 1
+        else:
+            dist["90-100%"] += 1
+    score_distribution = [{"band": k, "count": v} for k, v in dist.items()]
+
     return {
         "summary": {
             "total_courses": len(courses),
             "total_assessments": len(assessments),
+            "total_enrolled_students": len(student_map),
             "total_attempts": total_attempts,
             "avg_score": avg_score,
             "pass_rate": pass_rate,
         },
         "topic_performance": topic_performance,
+        "score_distribution": score_distribution,
+        "enrolled_students": list(student_map.values()),
         "student_results": student_results,
     }

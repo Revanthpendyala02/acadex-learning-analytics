@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Layout from '../components/Layout';
 import ProfilePanel from '../components/ProfilePanel';
 import api from '../api/client';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import {
   Users,
   BookOpen,
@@ -184,22 +185,55 @@ export default function AdminDashboard() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Total Students', val: stats.total_students ?? 0, icon: GraduationCap, color: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/20' },
-          { label: 'Instructors', val: stats.total_instructors ?? 0, icon: Users, color: 'text-indigo-300 bg-indigo-500/15 border-indigo-400/20' },
-          { label: 'Courses', val: stats.total_courses ?? 0, icon: BookOpen, color: 'text-purple-300 bg-purple-500/15 border-purple-400/20' },
-          { label: 'Assessments', val: stats.total_assessments ?? 0, icon: ClipboardList, color: 'text-cyan-300 bg-cyan-500/15 border-cyan-400/20' },
+          { label: 'Total Students', val: stats.total_students ?? 0, icon: GraduationCap, color: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/20', bar: 'from-emerald-400 to-teal-400' },
+          { label: 'Instructors', val: stats.total_instructors ?? 0, icon: Users, color: 'text-indigo-300 bg-indigo-500/15 border-indigo-400/20', bar: 'from-indigo-500 to-violet-500' },
+          { label: 'Courses', val: stats.total_courses ?? 0, icon: BookOpen, color: 'text-purple-300 bg-purple-500/15 border-purple-400/20', bar: 'from-purple-500 to-pink-500' },
+          { label: 'Assessments', val: stats.total_assessments ?? 0, icon: ClipboardList, color: 'text-cyan-300 bg-cyan-500/15 border-cyan-400/20', bar: 'from-cyan-400 to-blue-500' },
         ].map((k) => (
-          <div key={k.label} className="dark-panel rounded-2xl p-4 sm:p-5 flex items-center gap-3.5">
-            <div className={`h-11 w-11 rounded-xl border flex items-center justify-center ${k.color}`}>
-              <k.icon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">{k.label}</p>
-              <p className="text-2xl font-extrabold text-white">{k.val}</p>
+          <div key={k.label} className="dark-panel rounded-2xl p-4 sm:p-5 space-y-2.5">
+            <div className={`h-1 w-10 rounded-full bg-gradient-to-r ${k.bar}`} />
+            <div className="flex items-center gap-3.5">
+              <div className={`h-11 w-11 rounded-xl border flex items-center justify-center ${k.color}`}>
+                <k.icon className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">{k.label}</p>
+                <p className="text-2xl font-extrabold text-white">{k.val}</p>
+              </div>
             </div>
           </div>
         ))}
       </div>
+
+      {courses.length > 0 && (
+        <div className="dark-panel rounded-2xl p-5 mb-6">
+          <h2 className="font-bold text-white text-sm mb-3">Course Enrollment Distribution</h2>
+          <div className="h-44">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={courses.slice(0, 12)}>
+                <defs>
+                  <linearGradient id="adminCourseGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#8b5cf6" stopOpacity={1} />
+                    <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.8} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                <XAxis dataKey="code" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0F172A',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    borderRadius: '12px',
+                    color: '#fff',
+                  }}
+                />
+                <Bar dataKey="enrolled_count" name="Enrolled Students" fill="url(#adminCourseGrad)" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
 
       {/* Desktop Tabs + Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
